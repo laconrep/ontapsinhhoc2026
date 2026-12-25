@@ -242,7 +242,9 @@ export function TeacherConsole({ sessionId }: { sessionId: string }) {
               serverNow: number
             }
             view.applyQuestion(payload)
-          } else if ("revealed" in result && result.revealed === true) {
+          } else if ("ended" in result && result.ended === true) {
+          view.applyEnded()
+        } else if ("revealed" in result && result.revealed === true) {
             const payload = result as {
               revealed: true
               correctOptionIds: string[]
