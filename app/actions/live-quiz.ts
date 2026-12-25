@@ -1,7 +1,7 @@
 "use server"
 
 import { randomUUID } from "crypto"
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { db, ensureSchema } from "@/lib/db"
 import {
@@ -263,7 +263,7 @@ async function persistSnapshot(sessionId: string, lessonId: string, defaultTimeS
 }
 
 // ---- GV: danh sách bài có thể trình chiếu (đã sẵn sàng, có câu MC/TF/SA) ----
-export async function getLessonsForQuiz(): Promise<QuizLessonOption[]> {
+export async function getLessonsForQuiz(classId?: string): Promise<QuizLessonOption[]> {
   const teacher = await requireRole("teacher")
   const rows = await db
     .select({
@@ -273,15 +273,23 @@ export async function getLessonsForQuiz(): Promise<QuizLessonOption[]> {
       count: sql<number>`count(${questions.id})`,
     })
     .from(lessons)
-    .innerJoin(chapters, eq(chapters.id, lessons.chapterId))
+    .leftJoin(chapters, eq(chapters.id, lessons.chapterId))
     .innerJoin(questions, and(eq(questions.lessonId, lessons.id), inArray(questions.type, ["MC", "TF", "SA"])))
-    .where(and(eq(lessons.teacherId, teacher.id), eq(lessons.status, "ready")))
+    .where(
+      and(
+        eq(lessons.teacherId, teacher.id),
+        eq(lessons.status, "ready"),
+        classId
+          ? or(isNull(lessons.classId), eq(lessons.classId, classId))
+          : isNull(lessons.classId),
+      ),
+    )
     .groupBy(lessons.id, lessons.title, chapters.title, chapters.order, lessons.order)
     .orderBy(asc(chapters.order), asc(lessons.order))
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
-    chapterTitle: r.chapterTitle,
+    chapterTitle: r.chapterTitle ?? "Bài của lớp",
     questionCount: Number(r.count),
   }))
 }
@@ -382,7 +390,7 @@ export async function getDraftSessions(classId: string): Promise<DraftSessionDto
       const [lesson] = await db
         .select({ title: lessons.title, chapterTitle: chapters.title })
         .from(lessons)
-        .innerJoin(chapters, eq(chapters.id, lessons.chapterId))
+        .leftJoin(chapters, eq(chapters.id, lessons.chapterId))
         .where(eq(lessons.id, snap.lessonId))
         .limit(1)
       if (!lesson) continue
@@ -391,7 +399,7 @@ export async function getDraftSessions(classId: string): Promise<DraftSessionDto
       drafts.push({
         id: r.id,
         lessonTitle: lesson.title,
-        chapterTitle: lesson.chapterTitle,
+        chapterTitle: lesson.chapterTitle ?? "Bài của lớp",
         questionCount: qs.length,
         defaultTimeSec: snap.defaultTimeSec ?? 30,
         createdAt: r.createdAt.toISOString(),
