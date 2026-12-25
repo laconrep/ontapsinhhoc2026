@@ -82,13 +82,14 @@ export interface LiveQuizView {
     serverNow: number
   }) => void
   applyReveal: (payload: RevealInfo) => void
+  applyEnded: () => void
 }
 
 /**
  * Hook kết nối SSE + đồng bộ trạng thái phiên trình chiếu quiz.
  * Dùng chung cho màn hình GV, màn hình trình chiếu (TV) và màn hình HS.
  */
-type LiveQuizState = Omit<LiveQuizView, "remainingSec" | "refresh" | "applyQuestion" | "applyReveal">
+type LiveQuizState = Omit<LiveQuizView, "remainingSec" | "refresh" | "applyQuestion" | "applyReveal" | "applyEnded">
 
 /**
  * Snapshot cũ về trễ (poll gửi đi trước khi GV chuyển câu, trả về sau):
@@ -437,6 +438,10 @@ export function useLiveQuiz(sessionId: string): LiveQuizView {
     }))
   }, [])
 
+  const applyEnded = useCallback(() => {
+    setState((s) => ({ ...s, phase: "ended" }))
+  }, [])
+
   useEffect(() => {
     const tick = () => {
       const startedAt = questionStartedAtRef.current
@@ -454,5 +459,5 @@ export function useLiveQuiz(sessionId: string): LiveQuizView {
     return () => clearInterval(iv)
   }, [state.phase, state.timeLimitSec, state.currentIndex, state.question?.id])
 
-  return { ...state, remainingSec, refresh, applyQuestion, applyReveal }
+  return { ...state, remainingSec, refresh, applyQuestion, applyReveal, applyEnded }
 }
