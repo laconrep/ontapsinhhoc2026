@@ -45,7 +45,7 @@ export function SessionControl({
     setMode(nextMode)
     setOpen(true)
     if (!lessons) {
-      getLessonsForQuiz()
+      getLessonsForQuiz(classId)
         .then((rows) => {
           setLessons(rows)
           if (rows.length > 0) setLessonId(rows[0].id)
